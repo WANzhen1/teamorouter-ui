@@ -4,6 +4,7 @@ import { IconSprite } from '@/components/icons/sprite'
 import { ShapeDefs } from '@/components/icons/shape-defs'
 import { useReveal } from '@/hooks/use-reveal'
 import { useNavFloating } from '@/hooks/use-nav-floating'
+import { useSiteMenus } from '@/hooks/use-site-menus'
 import { LaunchBanner } from './launch-banner'
 
 /**
@@ -21,6 +22,7 @@ import { LaunchBanner } from './launch-banner'
 export function RootLayout() {
   useReveal()
   useNavFloating()
+  useSiteMenus()
 
   return (
     <div className="min-h-screen">

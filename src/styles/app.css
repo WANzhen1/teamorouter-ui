@@ -5,7 +5,12 @@
 @import "./route-decision.css";
 @import "./fonts.css";
 @import "./original.css";
-@import "tailwindcss";
+/* Utilities are imported *unlayered* and last: the vendored sheet is also
+   unlayered, so this keeps the original component styles intact while letting
+   spacing/layout utilities used by the interior pages win on equal footing. */
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/preflight.css" layer(base);
+@import "tailwindcss/utilities.css";
 
 
 /* Map the original palette onto the semantic utility names the interior pages

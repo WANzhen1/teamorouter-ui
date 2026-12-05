@@ -6,24 +6,36 @@ import { useReveal } from '@/hooks/use-reveal'
 import { useNavFloating } from '@/hooks/use-nav-floating'
 import { useSiteMenus } from '@/hooks/use-site-menus'
 import { LaunchBanner } from './launch-banner'
-import { SiteHeader } from './site-header'
+import { SiteShell } from './site-shell'
 
 /**
- * Mirrors the original document shell:
+ * The homepage and the interior pages are different documents on the original
+ * site: the homepage is a stage-driven landing page, while every inner page
+ * ships its own `site-navbar-glass` header and `site-foot--app` footer.
  *
- *   body > div.min-h-screen > div#home-baseten-root.light.has-launch-banner
- *                            > svg (shared gradient defs)
- *                            > svg.lb-sprite (shared <symbol> ids)
- *                            > div.page-curtain  <- routed page content
- *                            > section.brand-finale#finale
- *
- * The data-* flags and the `light` class are what the vendored stylesheet keys
- * off, so they have to stay exactly as the original emits them.
+ * So the shell is only applied on `/`; inner routes render the full page they
+ * were captured from.
  */
 export function RootLayout() {
   const pathname = useRouterState({ select: (s) => s.location.pathname })
-  const isHome = pathname === '/'
+  if (pathname === '/') return <HomeShell />
 
+  // Detail routes reuse the original interior chrome. The list pages already
+  // ship their own header/footer, so they render bare.
+  const isDetail = /^\/(models|docs|blogs|solutions)\/.+/.test(pathname)
+  if (isDetail) {
+    return (
+      <SiteShell>
+        <div className="animate-page-enter">
+          <Outlet />
+        </div>
+      </SiteShell>
+    )
+  }
+  return <Outlet />
+}
+
+function HomeShell() {
   useReveal()
   useNavFloating()
   useSiteMenus()
@@ -51,8 +63,7 @@ export function RootLayout() {
         <LineGradDefs />
         <ShapeDefs />
         <IconSprite />
-        {isHome ? null : <SiteHeader />}
-        <div className={isHome ? 'page-curtain' : 'page-curtain interior'}>
+        <div className="page-curtain">
           <Outlet />
         </div>
         <BrandFinale />
@@ -61,7 +72,7 @@ export function RootLayout() {
   )
 }
 
-/** The closing brand band that sits after the page curtain. */
+/** The closing brand band that sits after the page curtain on the homepage. */
 function BrandFinale() {
   return (
     <section aria-label="TeamoRouter 品牌收尾" className="brand-finale" id="finale">

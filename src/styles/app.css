@@ -3,6 +3,15 @@
    layered output, so the original design wins and our utilities only fill gaps. */
 @import "./dashboard.css";
 @import "./route-decision.css";
+/* The interior pages share this bundle; it is loaded before the homepage sheet
+   so the homepage's own rules still win where both define the same selector. */
+@import "./base.css";
+@import "./page-docs.css";
+@import "./page-blogs.css";
+@import "./page-enterprise.css";
+@import "./page-playground.css";
+@import "./page-facts.css";
+@import "./page-facts2.css";
 @import "./fonts.css";
 @import "./original.css";
 /* Utilities are imported *unlayered* and last: the vendored sheet is also
@@ -111,8 +120,3 @@
   grid-template-columns: repeat(5, minmax(0, 1fr));
 }
 
-/* Interior routes render the shared nav above their content instead of the
-   hero's own fixed nav, so reserve the space it occupies. */
-.page-curtain.interior {
-  padding-top: calc(44px + 76px);
-}

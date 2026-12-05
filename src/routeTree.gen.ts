@@ -11,11 +11,14 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AboutRouteImport } from './routes/about'
+import { Route as BlogsRouteImport } from './routes/blogs'
 import { Route as DashboardRouteImport } from './routes/dashboard'
+import { Route as DocsRouteImport } from './routes/docs'
 import { Route as DownloadRouteImport } from './routes/download'
 import { Route as EnterpriseRouteImport } from './routes/enterprise'
 import { Route as FactsRouteImport } from './routes/facts'
 import { Route as FreeModelsRouteImport } from './routes/free-models'
+import { Route as ModelsRouteImport } from './routes/models'
 import { Route as PelicanBenchmarkRouteImport } from './routes/pelican-benchmark'
 import { Route as PlaygroundRouteImport } from './routes/playground'
 import { Route as PricingRouteImport } from './routes/pricing'
@@ -42,9 +45,19 @@ const AboutRoute = AboutRouteImport.update({
   path: '/about',
   getParentRoute: () => rootRouteImport,
 } as any)
+const BlogsRoute = BlogsRouteImport.update({
+  id: '/blogs',
+  path: '/blogs',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const DashboardRoute = DashboardRouteImport.update({
   id: '/dashboard',
   path: '/dashboard',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DocsRoute = DocsRouteImport.update({
+  id: '/docs',
+  path: '/docs',
   getParentRoute: () => rootRouteImport,
 } as any)
 const DownloadRoute = DownloadRouteImport.update({
@@ -65,6 +78,11 @@ const FactsRoute = FactsRouteImport.update({
 const FreeModelsRoute = FreeModelsRouteImport.update({
   id: '/free-models',
   path: '/free-models',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ModelsRoute = ModelsRouteImport.update({
+  id: '/models',
+  path: '/models',
   getParentRoute: () => rootRouteImport,
 } as any)
 const PelicanBenchmarkRoute = PelicanBenchmarkRouteImport.update({
@@ -108,34 +126,34 @@ const VideoApiRoute = VideoApiRouteImport.update({
   getParentRoute: () => rootRouteImport,
 } as any)
 const BlogsIndexRoute = BlogsIndexRouteImport.update({
-  id: '/blogs/',
-  path: '/blogs/',
-  getParentRoute: () => rootRouteImport,
+  id: '/',
+  path: '/',
+  getParentRoute: () => BlogsRoute,
 } as any)
 const BlogsSlugRoute = BlogsSlugRouteImport.update({
-  id: '/blogs/$slug',
-  path: '/blogs/$slug',
-  getParentRoute: () => rootRouteImport,
+  id: '/$slug',
+  path: '/$slug',
+  getParentRoute: () => BlogsRoute,
 } as any)
 const DocsIndexRoute = DocsIndexRouteImport.update({
-  id: '/docs/',
-  path: '/docs/',
-  getParentRoute: () => rootRouteImport,
+  id: '/',
+  path: '/',
+  getParentRoute: () => DocsRoute,
 } as any)
 const DocsSlugRoute = DocsSlugRouteImport.update({
-  id: '/docs/$slug',
-  path: '/docs/$slug',
-  getParentRoute: () => rootRouteImport,
+  id: '/$slug',
+  path: '/$slug',
+  getParentRoute: () => DocsRoute,
 } as any)
 const ModelsIndexRoute = ModelsIndexRouteImport.update({
-  id: '/models/',
-  path: '/models/',
-  getParentRoute: () => rootRouteImport,
+  id: '/',
+  path: '/',
+  getParentRoute: () => ModelsRoute,
 } as any)
 const ModelsModelIdRoute = ModelsModelIdRouteImport.update({
-  id: '/models/$modelId',
-  path: '/models/$modelId',
-  getParentRoute: () => rootRouteImport,
+  id: '/$modelId',
+  path: '/$modelId',
+  getParentRoute: () => ModelsRoute,
 } as any)
 const SolutionsSlugRoute = SolutionsSlugRouteImport.update({
   id: '/solutions/$slug',
@@ -146,11 +164,14 @@ const SolutionsSlugRoute = SolutionsSlugRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/about': typeof AboutRoute
+  '/blogs': typeof BlogsRouteWithChildren
   '/dashboard': typeof DashboardRoute
+  '/docs': typeof DocsRouteWithChildren
   '/download': typeof DownloadRoute
   '/enterprise': typeof EnterpriseRoute
   '/facts': typeof FactsRoute
   '/free-models': typeof FreeModelsRoute
+  '/models': typeof ModelsRouteWithChildren
   '/pelican-benchmark': typeof PelicanBenchmarkRoute
   '/playground': typeof PlaygroundRoute
   '/pricing': typeof PricingRoute
@@ -195,11 +216,14 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/about': typeof AboutRoute
+  '/blogs': typeof BlogsRouteWithChildren
   '/dashboard': typeof DashboardRoute
+  '/docs': typeof DocsRouteWithChildren
   '/download': typeof DownloadRoute
   '/enterprise': typeof EnterpriseRoute
   '/facts': typeof FactsRoute
   '/free-models': typeof FreeModelsRoute
+  '/models': typeof ModelsRouteWithChildren
   '/pelican-benchmark': typeof PelicanBenchmarkRoute
   '/playground': typeof PlaygroundRoute
   '/pricing': typeof PricingRoute
@@ -221,11 +245,14 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/about'
+    | '/blogs'
     | '/dashboard'
+    | '/docs'
     | '/download'
     | '/enterprise'
     | '/facts'
     | '/free-models'
+    | '/models'
     | '/pelican-benchmark'
     | '/playground'
     | '/pricing'
@@ -269,11 +296,14 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/about'
+    | '/blogs'
     | '/dashboard'
+    | '/docs'
     | '/download'
     | '/enterprise'
     | '/facts'
     | '/free-models'
+    | '/models'
     | '/pelican-benchmark'
     | '/playground'
     | '/pricing'
@@ -294,11 +324,14 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AboutRoute: typeof AboutRoute
+  BlogsRoute: typeof BlogsRouteWithChildren
   DashboardRoute: typeof DashboardRoute
+  DocsRoute: typeof DocsRouteWithChildren
   DownloadRoute: typeof DownloadRoute
   EnterpriseRoute: typeof EnterpriseRoute
   FactsRoute: typeof FactsRoute
   FreeModelsRoute: typeof FreeModelsRoute
+  ModelsRoute: typeof ModelsRouteWithChildren
   PelicanBenchmarkRoute: typeof PelicanBenchmarkRoute
   PlaygroundRoute: typeof PlaygroundRoute
   PricingRoute: typeof PricingRoute
@@ -307,13 +340,7 @@ export interface RootRouteChildren {
   ShareRoute: typeof ShareRoute
   TermsRoute: typeof TermsRoute
   VideoApiRoute: typeof VideoApiRoute
-  BlogsSlugRoute: typeof BlogsSlugRoute
-  DocsSlugRoute: typeof DocsSlugRoute
-  ModelsModelIdRoute: typeof ModelsModelIdRoute
   SolutionsSlugRoute: typeof SolutionsSlugRoute
-  BlogsIndexRoute: typeof BlogsIndexRoute
-  DocsIndexRoute: typeof DocsIndexRoute
-  ModelsIndexRoute: typeof ModelsIndexRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -332,11 +359,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AboutRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/blogs': {
+      id: '/blogs'
+      path: '/blogs'
+      fullPath: '/blogs'
+      preLoaderRoute: typeof BlogsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/dashboard': {
       id: '/dashboard'
       path: '/dashboard'
       fullPath: '/dashboard'
       preLoaderRoute: typeof DashboardRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/docs': {
+      id: '/docs'
+      path: '/docs'
+      fullPath: '/docs'
+      preLoaderRoute: typeof DocsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/download': {
@@ -365,6 +406,13 @@ declare module '@tanstack/react-router' {
       path: '/free-models'
       fullPath: '/free-models'
       preLoaderRoute: typeof FreeModelsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/models': {
+      id: '/models'
+      path: '/models'
+      fullPath: '/models'
+      preLoaderRoute: typeof ModelsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/pelican-benchmark': {
@@ -425,45 +473,45 @@ declare module '@tanstack/react-router' {
     }
     '/blogs/': {
       id: '/blogs/'
-      path: '/blogs'
+      path: '/'
       fullPath: '/blogs/'
       preLoaderRoute: typeof BlogsIndexRouteImport
-      parentRoute: typeof rootRouteImport
+      parentRoute: typeof BlogsRoute
     }
     '/blogs/$slug': {
       id: '/blogs/$slug'
-      path: '/blogs/$slug'
+      path: '/$slug'
       fullPath: '/blogs/$slug'
       preLoaderRoute: typeof BlogsSlugRouteImport
-      parentRoute: typeof rootRouteImport
+      parentRoute: typeof BlogsRoute
     }
     '/docs/': {
       id: '/docs/'
-      path: '/docs'
+      path: '/'
       fullPath: '/docs/'
       preLoaderRoute: typeof DocsIndexRouteImport
-      parentRoute: typeof rootRouteImport
+      parentRoute: typeof DocsRoute
     }
     '/docs/$slug': {
       id: '/docs/$slug'
-      path: '/docs/$slug'
+      path: '/$slug'
       fullPath: '/docs/$slug'
       preLoaderRoute: typeof DocsSlugRouteImport
-      parentRoute: typeof rootRouteImport
+      parentRoute: typeof DocsRoute
     }
     '/models/': {
       id: '/models/'
-      path: '/models'
+      path: '/'
       fullPath: '/models/'
       preLoaderRoute: typeof ModelsIndexRouteImport
-      parentRoute: typeof rootRouteImport
+      parentRoute: typeof ModelsRoute
     }
     '/models/$modelId': {
       id: '/models/$modelId'
-      path: '/models/$modelId'
+      path: '/$modelId'
       fullPath: '/models/$modelId'
       preLoaderRoute: typeof ModelsModelIdRouteImport
-      parentRoute: typeof rootRouteImport
+      parentRoute: typeof ModelsRoute
     }
     '/solutions/$slug': {
       id: '/solutions/$slug'
@@ -475,14 +523,54 @@ declare module '@tanstack/react-router' {
   }
 }
 
+interface BlogsRouteChildren {
+  BlogsSlugRoute: typeof BlogsSlugRoute
+  BlogsIndexRoute: typeof BlogsIndexRoute
+}
+
+const BlogsRouteChildren: BlogsRouteChildren = {
+  BlogsSlugRoute: BlogsSlugRoute,
+  BlogsIndexRoute: BlogsIndexRoute,
+}
+
+const BlogsRouteWithChildren = BlogsRoute._addFileChildren(BlogsRouteChildren)
+
+interface DocsRouteChildren {
+  DocsSlugRoute: typeof DocsSlugRoute
+  DocsIndexRoute: typeof DocsIndexRoute
+}
+
+const DocsRouteChildren: DocsRouteChildren = {
+  DocsSlugRoute: DocsSlugRoute,
+  DocsIndexRoute: DocsIndexRoute,
+}
+
+const DocsRouteWithChildren = DocsRoute._addFileChildren(DocsRouteChildren)
+
+interface ModelsRouteChildren {
+  ModelsModelIdRoute: typeof ModelsModelIdRoute
+  ModelsIndexRoute: typeof ModelsIndexRoute
+}
+
+const ModelsRouteChildren: ModelsRouteChildren = {
+  ModelsModelIdRoute: ModelsModelIdRoute,
+  ModelsIndexRoute: ModelsIndexRoute,
+}
+
+const ModelsRouteWithChildren =
+  ModelsRoute._addFileChildren(ModelsRouteChildren)
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AboutRoute: AboutRoute,
+  BlogsRoute: BlogsRouteWithChildren,
   DashboardRoute: DashboardRoute,
+  DocsRoute: DocsRouteWithChildren,
   DownloadRoute: DownloadRoute,
   EnterpriseRoute: EnterpriseRoute,
   FactsRoute: FactsRoute,
   FreeModelsRoute: FreeModelsRoute,
+  ModelsRoute: ModelsRouteWithChildren,
   PelicanBenchmarkRoute: PelicanBenchmarkRoute,
   PlaygroundRoute: PlaygroundRoute,
   PricingRoute: PricingRoute,
@@ -491,13 +579,7 @@ const rootRouteChildren: RootRouteChildren = {
   ShareRoute: ShareRoute,
   TermsRoute: TermsRoute,
   VideoApiRoute: VideoApiRoute,
-  BlogsSlugRoute: BlogsSlugRoute,
-  DocsSlugRoute: DocsSlugRoute,
-  ModelsModelIdRoute: ModelsModelIdRoute,
   SolutionsSlugRoute: SolutionsSlugRoute,
-  BlogsIndexRoute: BlogsIndexRoute,
-  DocsIndexRoute: DocsIndexRoute,
-  ModelsIndexRoute: ModelsIndexRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

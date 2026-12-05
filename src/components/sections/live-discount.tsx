@@ -1,241 +1,293 @@
 import { useMemo, useState } from 'react'
-import { useQuery } from '@tanstack/react-query'
-import { MODELS, type Model } from '@/data/models'
-import { LIVE_VENDOR_TABS } from '@/data/site'
-import { TabsIndicator, TabsList, TabsRoot, TabsTrigger } from '@/components/ui/tabs'
-import { Badge } from '@/components/ui/badge'
-import { cn, formatUsd } from '@/lib/utils'
+import { PRICE_ROWS } from '@/data/pricing'
+import {
+  SearchIcon,
+  VendorAnthropic,
+  VendorDeepseek,
+  VendorGlm,
+  ModelGpt,
+  ModelGemini,
+  LiveEmptyIcon,
+} from '@/components/icons'
 
-interface DiscountPoint {
-  hour: string
-  discount: number
+type Prov = 'OpenAI' | 'Anthropic' | 'Google' | 'DeepSeek' | 'GLM'
+
+const MODELS: Array<{ name: string; prov: Prov }> = [
+  { name: 'GPT-5.6 Sol', prov: 'OpenAI' },
+  { name: 'GPT-5.6 Terra', prov: 'OpenAI' },
+  { name: 'GPT-5.6 Luna', prov: 'OpenAI' },
+  { name: 'GPT-5.5', prov: 'OpenAI' },
+  { name: 'GPT-5.4', prov: 'OpenAI' },
+  { name: 'GPT-5.4-Mini', prov: 'OpenAI' },
+  { name: 'GPT Image 2', prov: 'OpenAI' },
+  { name: 'Claude Opus 5', prov: 'Anthropic' },
+  { name: 'Claude Fable 5', prov: 'Anthropic' },
+  { name: 'Claude Opus 4.8', prov: 'Anthropic' },
+  { name: 'Claude Opus 4.7', prov: 'Anthropic' },
+  { name: 'Claude Opus 4.6', prov: 'Anthropic' },
+  { name: 'Claude Sonnet 5', prov: 'Anthropic' },
+  { name: 'Claude Sonnet 4.6', prov: 'Anthropic' },
+  { name: 'Claude Haiku 4.5', prov: 'Anthropic' },
+  { name: 'Gemini 3.6 Flash', prov: 'Google' },
+  { name: 'Gemini 3.5 Flash Lite', prov: 'Google' },
+  { name: 'Gemini 3.1 Pro Preview', prov: 'Google' },
+  { name: 'Gemini 3.5 Flash', prov: 'Google' },
+  { name: 'DeepSeek V4 Pro', prov: 'DeepSeek' },
+  { name: 'DeepSeek V4 Flash', prov: 'DeepSeek' },
+  { name: 'GLM-5.2', prov: 'GLM' },
+]
+
+const CHIPS: Array<{ key: string; label: string; color?: string }> = [
+  { key: 'all', label: '精选' },
+  { key: 'OpenAI', label: 'OpenAI', color: '#0b0a08' },
+  { key: 'Anthropic', label: 'Anthropic', color: '#d97757' },
+  { key: 'Google', label: 'Google', color: '#4285f4' },
+  { key: 'DeepSeek', label: 'DeepSeek', color: '#4d6bfe' },
+  { key: 'GLM', label: 'GLM', color: '#3859ff' },
+]
+
+function iconFor(prov: Prov) {
+  switch (prov) {
+    case 'OpenAI':
+      return ModelGpt
+    case 'Anthropic':
+      return VendorAnthropic
+    case 'Google':
+      return ModelGemini
+    case 'DeepSeek':
+      return VendorDeepseek
+    case 'GLM':
+      return VendorGlm
+  }
 }
 
-function seedSeries(model: Model | undefined, hours = 48): DiscountPoint[] {
-  const base = model?.discount ?? 3
-  const out: DiscountPoint[] = []
-  const now = new Date('2026-12-05T12:00:00Z')
-  for (let i = hours - 1; i >= 0; i--) {
-    const d = new Date(now.getTime() - i * 3600_000)
-    // deterministic wobble
-    const wobble = Math.sin(i / 3.1) * 0.12 + Math.cos(i / 7.3) * 0.08
-    const value = Math.max(0.1, Number((base + wobble).toFixed(2)))
-    out.push({ hour: `${String(d.getUTCHours()).padStart(2, '0')}:00`, discount: value })
+function hash(s: string) {
+  let h = 2166136261
+  for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i)
+    h = Math.imul(h, 16777619)
+  }
+  return h >>> 0
+}
+
+/** Deterministic 48-hour hourly discount series for one model. */
+function seriesFor(name: string) {
+  let seed = hash(name)
+  const out: number[] = []
+  let v = 0.55 + (seed % 30) / 100
+  for (let i = 0; i < 48; i++) {
+    seed = (Math.imul(seed, 1103515245) + 12345) >>> 0
+    const drift = ((seed % 1000) / 1000 - 0.5) * 0.06
+    v = Math.min(0.95, Math.max(0.08, v + drift))
+    out.push(v)
   }
   return out
 }
 
-async function fetchDiscounts(vendor: string) {
-  await new Promise((r) => setTimeout(r, 120))
-  const list = MODELS.filter(
-    (m) =>
-      !m.upcoming &&
-      m.discount != null &&
-      (vendor === '精选' ? true : (m.vendor ?? '').toLowerCase() === vendor.toLowerCase()),
-  )
-    .sort((a, b) => (a.discount ?? 99) - (b.discount ?? 99))
-    .slice(0, 60)
-  return list
+function fmtDiscount(v: number) {
+  const zhe = v * 10
+  return `${zhe >= 9.95 ? '10' : zhe.toFixed(zhe < 2 ? 1 : 1)} 折`
+}
+
+function fmtPct(v: number) {
+  return `${Math.round((1 - v) * 100)}% off`
+}
+
+function money(n: number) {
+  if (!Number.isFinite(n)) return '—'
+  return `$${n >= 1 ? n.toFixed(2).replace(/0$/, '') : n.toFixed(3)}`
+}
+
+function parsePrice(s: string) {
+  const m = /([\d.]+)/.exec(s)
+  return m ? Number(m[1]) : NaN
 }
 
 export function LiveDiscount() {
-  const [vendor, setVendor] = useState<string>('精选')
-  const [selectedId, setSelectedId] = useState<string | null>(null)
+  const [prov, setProv] = useState('all')
+  const [q, setQ] = useState('')
+  const [active, setActive] = useState(MODELS[0].name)
 
-  const { data = [], isPending } = useQuery({
-    queryKey: ['live-discount', vendor],
-    queryFn: () => fetchDiscounts(vendor),
-    staleTime: 60_000,
-  })
-
-  const selected = useMemo(
-    () => data.find((m) => m.id === selectedId) ?? data[0],
-    [data, selectedId],
+  const list = useMemo(
+    () =>
+      MODELS.filter((m) => (prov === 'all' ? true : m.prov === prov)).filter((m) =>
+        m.name.toLowerCase().includes(q.trim().toLowerCase()),
+      ),
+    [prov, q],
   )
-  const series = useMemo(() => seedSeries(selected), [selected])
 
-  const stats = useMemo(() => {
-    if (!selected) return null
-    const ds = series.map((p) => p.discount)
-    const avg = ds.reduce((a, b) => a + b, 0) / ds.length
-    return {
-      current: ds[ds.length - 1],
-      avg: Number(avg.toFixed(1)),
-      min: Math.min(...ds),
-    }
-  }, [series, selected])
+  const current = MODELS.find((m) => m.name === active) ?? MODELS[0]
+  const series = useMemo(() => seriesFor(current.name), [current.name])
 
-  const chart = useMemo(() => {
-    const w = 720
-    const h = 180
-    const pad = 12
-    const max = Math.max(...series.map((p) => p.discount), 0.1)
-    const min = Math.min(...series.map((p) => p.discount))
-    const span = Math.max(max - min, 0.2)
-    const pts = series.map((p, i) => {
-      const x = pad + (i / (series.length - 1)) * (w - pad * 2)
-      const y = h - pad - ((p.discount - min) / span) * (h - pad * 2)
-      return { x, y, ...p }
-    })
-    const line = pts.map((p, i) => `${i === 0 ? 'M' : 'L'}${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ')
-    const area = `${line} L${pts[pts.length - 1].x.toFixed(1)},${h - pad} L${pts[0].x.toFixed(1)},${h - pad} Z`
-    return { w, h, pts, line, area }
-  }, [series])
+  const now = series[series.length - 1]
+  const avg = series.reduce((a, b) => a + b, 0) / series.length
+  const min = Math.min(...series)
+
+  const row =
+    PRICE_ROWS.find((r) => r.name.toLowerCase() === current.name.toLowerCase()) ??
+    PRICE_ROWS.find((r) =>
+      r.name.toLowerCase().includes(current.name.toLowerCase().split(' ')[0].toLowerCase()),
+    )
+  const baseIn = row ? parsePrice(row.inOff.main) : NaN
+  const baseOut = row ? parsePrice(row.outOff.main) : NaN
+  const baseCache = row?.inOff.cache ? parsePrice(row.inOff.cache) : NaN
+
+  const W = 760
+  const H = 210
+  const max = Math.max(...series) * 1.06
+  const minY = Math.min(...series) * 0.94
+  const x = (i: number) => (i / (series.length - 1)) * W
+  const y = (v: number) => H - ((v - minY) / (max - minY)) * (H - 10) - 5
+  const line = series.map((v, i) => `${i === 0 ? 'M' : 'L'} ${x(i).toFixed(1)} ${y(v).toFixed(1)}`).join(' ')
+  const area = `${line} L ${W} ${H} L 0 ${H} Z`
 
   return (
-    <section id="live" className="border-b border-border/60 py-20">
-      <div className="mx-auto max-w-7xl px-4 sm:px-6">
-        <div className="max-w-2xl">
-          <h2 className="text-2xl font-semibold tracking-tight sm:text-4xl">实时折扣</h2>
-          <p className="mt-3 text-sm leading-7 text-muted-foreground sm:text-base">
-            折扣随上游成本按小时浮动，数据实时更新；每次调用按请求时的实时折扣结算。
-          </p>
+    <section aria-label="实时折扣" className="live" id="live">
+      <div className="sec-head">
+        <h2 className="sec-title">
+          <span>实时折扣</span>
+        </h2>
+        <p className="sec-sub">
+          折扣随上游成本按小时浮动，数据实时更新；每次调用按请求时的实时折扣结算。
+        </p>
+      </div>
+
+      <div className="live-controls">
+        <div aria-label="按提供商筛选" className="live-filters" role="group">
+          {CHIPS.map((c) => (
+            <button
+              key={c.key}
+              className={prov === c.key ? 'lf-chip is-active' : 'lf-chip'}
+              data-prov={c.key}
+              type="button"
+              onClick={() => setProv(c.key)}
+            >
+              {c.color ? <ChipIcon prov={c.key} color={c.color} /> : null}
+              {c.label}
+            </button>
+          ))}
+        </div>
+        <label className="live-search">
+          <SearchIcon />
+          <input
+            aria-label="搜索模型"
+            autoComplete="off"
+            id="liveSearch"
+            placeholder="搜索模型…"
+            type="search"
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+          />
+        </label>
+      </div>
+
+      <div className="live-panel">
+        <div aria-label="选择模型" className="live-models" id="liveModels" role="listbox">
+          {list.map((m) => {
+            const Icon = iconFor(m.prov)
+            const on = m.name === current.name
+            return (
+              <button
+                key={m.name}
+                className={on ? 'lm-pill is-on' : 'lm-pill'}
+                data-name={m.name}
+                data-prov={m.prov}
+                type="button"
+                onClick={() => setActive(m.name)}
+              >
+                <Icon />
+                <span className="nm">{m.name}</span>
+                <b className="cur">{on ? fmtDiscount(seriesFor(m.name).at(-1) ?? 0) : '—'}</b>
+              </button>
+            )
+          })}
         </div>
 
-        <TabsRoot value={vendor} onValueChange={(v) => setVendor(v as string)} className="mt-8">
-          <TabsList className="max-w-full">
-            {LIVE_VENDOR_TABS.map((t) => (
-              <TabsTrigger key={t} value={t}>
-                {t}
-              </TabsTrigger>
-            ))}
-            <TabsIndicator />
-          </TabsList>
-        </TabsRoot>
-
-        <div className="mt-8 grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
-          <div className="rounded-lg border border-border bg-card p-4">
-            <div className="mb-3 flex items-center justify-between">
-              <span className="text-sm font-medium">折扣榜</span>
-              <span className="text-xs text-muted-foreground">
-                {isPending ? '加载中…' : `共 ${data.length} 款`}
-              </span>
+        <div className="live-chart">
+          {list.length === 0 ? (
+            <div className="live-empty" id="liveEmpty" role="status" style={{ display: 'grid' }}>
+              <LiveEmptyIcon />
+              <b>未找到匹配的模型</b>
+              <small>换个关键词，或点上方「全部」清除筛选</small>
             </div>
-            <div className="max-h-[420px] space-y-1 overflow-y-auto pr-1">
-              {data.map((m) => {
-                const active = selected?.id === m.id
-                return (
-                  <button
-                    key={m.id}
-                    type="button"
-                    onClick={() => setSelectedId(m.id)}
-                    className={cn(
-                      'flex w-full items-center justify-between gap-3 rounded-md px-3 py-2 text-left text-sm transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring',
-                      active ? 'bg-accent text-accent-foreground' : 'hover:bg-accent/50',
-                    )}
-                  >
-                    <span className="truncate">{m.name}</span>
-                    <Badge variant="discount" className="shrink-0">
-                      {m.discountLabel ?? '—'}
-                    </Badge>
-                  </button>
-                )
-              })}
-              {!isPending && data.length === 0 ? (
-                <div className="px-3 py-8 text-center text-sm text-muted-foreground">
-                  该厂商暂无折扣数据
-                </div>
-              ) : null}
+          ) : null}
+
+          <div className="lc2-head">
+            <div className="lc2-stats">
+              <div className="st">
+                <span className="k">当前折扣</span>
+                <b id="lcNow">{fmtDiscount(now)}</b>
+              </div>
+              <div className="st">
+                <span className="k">48h 平均</span>
+                <b id="lcAvg">{fmtDiscount(avg)}</b>
+              </div>
+              <div className="st">
+                <span className="k">48h 最低</span>
+                <b id="lcMin">{fmtDiscount(min)}</b>
+              </div>
+              <div className="st">
+                <span className="k">折后输入</span>
+                <b id="lcPrice">{money(baseIn * now)}</b>
+              </div>
+              <div className="st">
+                <span className="k">折后输出</span>
+                <b id="lcOut">{money(baseOut * now)}</b>
+              </div>
+              <div className="st">
+                <span className="k">折后缓存</span>
+                <b id="lcCache">{money(baseCache * now)}</b>
+              </div>
             </div>
           </div>
 
-          <div className="rounded-lg border border-border bg-card p-5">
-            {selected && stats ? (
-              <>
-                <div className="flex flex-wrap items-start justify-between gap-3">
-                  <div>
-                    <h3 className="text-lg font-semibold">{selected.name}</h3>
-                    <p className="mt-0.5 text-xs text-muted-foreground">
-                      {selected.vendor ?? '—'} · 上下文 {selected.context ?? '—'}
-                    </p>
-                  </div>
-                  <Badge variant="brand">{selected.discountLabel ?? '—'}</Badge>
-                </div>
-
-                <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-5">
-                  <div className="rounded-md border border-border/60 bg-secondary/30 p-3">
-                    <div className="text-[10px] tracking-wider text-muted-foreground uppercase">
-                      当前折扣
-                    </div>
-                    <div className="mt-1 text-lg font-semibold tabular-nums">{stats.current}折</div>
-                  </div>
-                  <div className="rounded-md border border-border/60 bg-secondary/30 p-3">
-                    <div className="text-[10px] tracking-wider text-muted-foreground uppercase">
-                      48H 平均
-                    </div>
-                    <div className="mt-1 text-lg font-semibold tabular-nums">{stats.avg}折</div>
-                  </div>
-                  <div className="rounded-md border border-border/60 bg-secondary/30 p-3">
-                    <div className="text-[10px] tracking-wider text-muted-foreground uppercase">
-                      48H 最低
-                    </div>
-                    <div className="mt-1 text-lg font-semibold tabular-nums">{stats.min}折</div>
-                  </div>
-                  <div className="rounded-md border border-border/60 bg-secondary/30 p-3">
-                    <div className="text-[10px] tracking-wider text-muted-foreground uppercase">
-                      折后输入
-                    </div>
-                    <div className="mt-1 text-lg font-semibold tabular-nums text-[#fd924f]">
-                      {selected.input.ours != null ? formatUsd(selected.input.ours) : '—'}
-                      <span className="text-[10px] text-muted-foreground">/1M</span>
-                    </div>
-                  </div>
-                  <div className="rounded-md border border-border/60 bg-secondary/30 p-3">
-                    <div className="text-[10px] tracking-wider text-muted-foreground uppercase">
-                      折后输出
-                    </div>
-                    <div className="mt-1 text-lg font-semibold tabular-nums text-[#fd924f]">
-                      {selected.output.ours != null ? formatUsd(selected.output.ours) : '—'}
-                      <span className="text-[10px] text-muted-foreground">/1M</span>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="mt-6">
-                  <svg
-                    viewBox={`0 0 ${chart.w} ${chart.h}`}
-                    className="h-44 w-full"
-                    role="img"
-                    aria-label={`${selected.name} 近 48 小时折扣曲线`}
-                  >
-                    <defs>
-                      <linearGradient id="disc-fill" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="0%" stopColor="#fd924f" stopOpacity="0.35" />
-                        <stop offset="100%" stopColor="#fd924f" stopOpacity="0" />
-                      </linearGradient>
-                    </defs>
-                    <path d={chart.area} fill="url(#disc-fill)" />
-                    <path
-                      d={chart.line}
-                      fill="none"
-                      stroke="#fd924f"
-                      strokeWidth="2"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                    />
-                    {chart.pts
-                      .filter((_, i) => i % 6 === 0)
-                      .map((p) => (
-                        <circle key={p.hour + p.x} cx={p.x} cy={p.y} r="2.5" fill="#fd924f" />
-                      ))}
-                  </svg>
-                  <div className="mt-2 flex justify-between text-[10px] text-muted-foreground tabular-nums">
-                    {chart.pts
-                      .filter((_, i) => i % 8 === 0)
-                      .map((p) => (
-                        <span key={p.hour + p.x}>{p.hour}</span>
-                      ))}
-                  </div>
-                </div>
-
-                <p className="mt-4 text-xs text-muted-foreground">近 48 小时 · 每小时更新</p>
-              </>
-            ) : (
-              <div className="py-20 text-center text-sm text-muted-foreground">加载中…</div>
-            )}
+          <div className="lc2-px" id="lcPx">
+            <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" aria-hidden="true">
+              <defs>
+                <linearGradient id="lcFill" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0" stopColor="#f97316" stopOpacity="0.28" />
+                  <stop offset="1" stopColor="#f97316" stopOpacity="0" />
+                </linearGradient>
+              </defs>
+              {[0.2, 0.4, 0.6, 0.8].map((p) => (
+                <line
+                  key={p}
+                  x1="0"
+                  x2={W}
+                  y1={H * p}
+                  y2={H * p}
+                  stroke="currentColor"
+                  strokeOpacity="0.16"
+                  strokeDasharray="3 5"
+                />
+              ))}
+              <path d={area} fill="url(#lcFill)" />
+              <path d={line} fill="none" stroke="#f97316" strokeWidth="2" />
+              <circle cx={x(series.length - 1)} cy={y(now)} r="4" fill="#f97316" />
+            </svg>
+            <span className="lc2-tip" id="lcTip" />
           </div>
+
+          <div aria-hidden="true" className="lc2-axis" id="lcAxis">
+            <span style={{ left: '0%' }}>48h前</span>
+            <span style={{ left: '25%' }}>36h</span>
+            <span style={{ left: '50%' }}>24h</span>
+            <span style={{ left: '75%' }}>12h</span>
+            <span style={{ left: '100%' }}>现在</span>
+          </div>
+
+          <p className="lc2-note">近 48 小时 · 每小时更新</p>
         </div>
       </div>
     </section>
+  )
+}
+
+function ChipIcon({ prov, color }: { prov: string; color: string }) {
+  const Icon = iconFor(prov as Prov)
+  return (
+    <span className="lg" style={{ color } as React.CSSProperties}>
+      <Icon />
+    </span>
   )
 }

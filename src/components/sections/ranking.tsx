@@ -1,167 +1,176 @@
-import { useQuery } from '@tanstack/react-query'
-import { ArrowDownRight, ArrowUpRight, Minus } from 'lucide-react'
-import { Card } from '@/components/ui/card'
-import { cn } from '@/lib/utils'
+import {
+  AgentClaudeCode,
+  AgentCodex,
+  ModelClaude,
+  ModelGemini,
+  ModelGpt,
+  VendorDeepseek,
+  VendorGlm,
+} from '@/components/icons'
 
-interface RankRow {
-  rank: number
-  name: string
-  vendor: string
-  share: number
-  delta: number | null
-}
-
-const MODEL_RANK: RankRow[] = [
-  { rank: 1, name: 'Deepseek V4.1 Flash 1017', vendor: 'DeepSeek', share: 29.1, delta: 6.6 },
-  { rank: 2, name: 'DeepSeek V4.1 Flash', vendor: 'DeepSeek', share: 16.2, delta: 53.2 },
-  { rank: 3, name: 'Claude Opus 5.5', vendor: 'Anthropic', share: 13.1, delta: 9.0 },
-  { rank: 4, name: 'GPT 6.1 Sol', vendor: 'OpenAI', share: 9.4, delta: 15.8 },
-  { rank: 5, name: 'Claude Sonnet 5.5', vendor: 'Anthropic', share: 6.2, delta: 12.3 },
-  { rank: 6, name: 'Claude Fable 5.2', vendor: 'Anthropic', share: 4.9, delta: 65.7 },
-  { rank: 7, name: 'DeepSeek V4 Flash', vendor: 'DeepSeek', share: 3.4, delta: 24.2 },
-  { rank: 8, name: 'Claude Haiku 5.5', vendor: 'Anthropic', share: 2.6, delta: 10.4 },
-  { rank: 9, name: 'GPT 6.2 Sol', vendor: 'OpenAI', share: 2.6, delta: null },
-  { rank: 10, name: 'GPT-6 Astra', vendor: 'OpenAI', share: 2.1, delta: 25.4 },
+const AGENTS = [
+  { name: 'Claude Code', sub: 'Anthropic CLI', tokens: '118.4B', delta: '+12.6%', up: true, Icon: AgentClaudeCode },
+  { name: 'Codex', sub: 'OpenAI CLI', tokens: '96.1B', delta: '+9.4%', up: true, Icon: AgentCodex },
+  { name: 'CC Switch', sub: 'Community', tokens: '58.7B', delta: '+4.1%', up: true, Icon: null },
+  { name: 'OpenClaw', sub: 'Open source', tokens: '41.2B', delta: '-1.8%', up: false, Icon: null },
+  { name: 'Cursor', sub: 'IDE', tokens: '32.5B', delta: '+2.2%', up: true, Icon: null },
 ]
 
-const AGENT_RANK: RankRow[] = [
-  { rank: 1, name: 'Claude Code', vendor: 'Anthropic', share: 34.8, delta: 4.2 },
-  { rank: 2, name: 'Codex CLI', vendor: 'OpenAI', share: 26.4, delta: 18.7 },
-  { rank: 3, name: 'OpenCode', vendor: 'OpenCode', share: 11.9, delta: 31.5 },
-  { rank: 4, name: 'CC Switch', vendor: 'CC Switch', share: 8.3, delta: 7.1 },
-  { rank: 5, name: 'Cherry Studio', vendor: 'Cherry Studio', share: 5.6, delta: -2.4 },
+const MODELS = [
+  { name: 'GPT-6.2 Astra', sub: 'OpenAI', tokens: '84.2B', delta: '+6.5%', up: true, Icon: ModelGpt },
+  { name: 'Claude Fable 5.2', sub: 'Anthropic', tokens: '72.9B', delta: '+8.8%', up: true, Icon: ModelClaude },
+  { name: 'Gemini 4 Neon', sub: 'Google', tokens: '61.3B', delta: '+15.2%', up: true, Icon: ModelGemini },
+  { name: 'DeepSeek V4.1', sub: 'DeepSeek', tokens: '48.6B', delta: '+3.4%', up: true, Icon: VendorDeepseek },
+  { name: 'GLM-5.3', sub: 'Zhipu', tokens: '27.4B', delta: '-0.9%', up: false, Icon: VendorGlm },
 ]
 
-const USAGE_SERIES = [
-  { label: '7月', value: 1.1 },
-  { label: '8月', value: 1.4 },
-  { label: '9月', value: 1.6 },
-  { label: '10月', value: 1.8 },
-  { label: '11月', value: 2.1 },
-  { label: '12月', value: 1.95 },
-]
+const DAYS = 30
+const STACK = ['#f4a261', '#e76f51', '#2a9d8f', '#264653']
 
-async function fetchRanking() {
-  await new Promise((r) => setTimeout(r, 180))
-  return { models: MODEL_RANK, agents: AGENT_RANK, usage: USAGE_SERIES }
-}
-
-function Delta({ value }: { value: number | null }) {
-  if (value == null) {
-    return <span className="text-[11px] text-muted-foreground">新上榜</span>
+function hash(s: string) {
+  let h = 2166136261
+  for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i)
+    h = Math.imul(h, 16777619)
   }
-  const up = value >= 0
-  return (
-    <span
-      className={cn(
-        'inline-flex items-center gap-0.5 text-[11px] tabular-nums',
-        up ? 'text-emerald-400' : 'text-rose-400',
-      )}
-    >
-      {up ? <ArrowUpRight className="size-3" /> : <ArrowDownRight className="size-3" />}
-      {Math.abs(value).toFixed(1)}%
-    </span>
-  )
+  return h >>> 0
 }
 
-function RankList({ rows, loading }: { rows: RankRow[]; loading: boolean }) {
-  if (loading) {
-    return (
-      <ul className="space-y-2">
-        {Array.from({ length: 5 }).map((_, i) => (
-          <li key={i} className="h-9 animate-pulse rounded-md bg-secondary/60" />
-        ))}
-      </ul>
-    )
-  }
-  return (
-    <ul className="space-y-1">
-      {rows.map((r) => (
-        <li
-          key={r.rank}
-          className="flex items-center gap-3 rounded-md px-2 py-2 text-sm transition-colors hover:bg-accent/40"
-        >
-          <span className="w-5 shrink-0 text-xs tabular-nums text-muted-foreground">{r.rank}.</span>
-          <span className="min-w-0 flex-1 truncate">{r.name}</span>
-          <span className="hidden shrink-0 text-xs text-muted-foreground sm:inline">{r.vendor}</span>
-          <span className="w-14 shrink-0 text-right text-xs tabular-nums font-medium">
-            {r.share.toFixed(1)}%
-          </span>
-          <span className="w-16 shrink-0 text-right">
-            <Delta value={r.delta} />
-          </span>
-        </li>
-      ))}
-    </ul>
-  )
-}
+const BARS = Array.from({ length: DAYS }, (_, i) => {
+  const seed = hash(`bar-${i}`)
+  const total = 180 + (seed % 90) + i * 2.4
+  const parts = [0.34, 0.27, 0.22, 0.17].map((p, k) => total * p * (0.85 + ((seed >> (k * 3)) % 30) / 100))
+  return parts
+})
+
+const MAX = Math.max(...BARS.map((p) => p.reduce((a, b) => a + b, 0))) * 1.12
 
 export function Ranking() {
-  const { data, isPending } = useQuery({
-    queryKey: ['home-ranking'],
-    queryFn: fetchRanking,
-    staleTime: 300_000,
-  })
-
-  const maxUsage = Math.max(...USAGE_SERIES.map((u) => u.value), 1)
+  const W = 760
+  const H = 230
+  const gap = 4
+  const bw = W / DAYS - gap
 
   return (
-    <section id="ranking" className="border-b border-border/60 py-20">
-      <div className="mx-auto max-w-7xl px-4 sm:px-6">
-        <div className="flex flex-wrap items-end justify-between gap-3">
-          <div>
-            <h2 className="text-2xl font-semibold tracking-tight sm:text-4xl">使用排行榜</h2>
-            <p className="mt-2 text-sm text-muted-foreground">每日零点刷新</p>
-          </div>
-          <span className="text-xs text-muted-foreground">
-            每日 00:00 刷新 · 最后更新 2026/12/05 00:00
-          </span>
-        </div>
+    <section aria-label="使用排行榜" className="ranking" id="ranking">
+      <div className="sec-head">
+        <h2 className="sec-title">
+          <span>使用排行榜</span>
+        </h2>
+        <p className="sec-sub">每日零点刷新</p>
+      </div>
 
-        <div className="mt-10 grid gap-4 lg:grid-cols-3">
-          <Card className="p-5">
-            <h3 className="text-sm font-medium">模型使用量</h3>
-            <p className="mt-1 text-xs text-muted-foreground">每日经 TeamoRouter 路由的 token 总量</p>
-            <div className="mt-4 flex items-baseline gap-2">
-              <span className="text-3xl font-semibold tracking-tight tabular-nums">1.9T</span>
-              <span className="text-xs text-muted-foreground">tokens</span>
-              <span className="ml-auto inline-flex items-center gap-0.5 text-xs text-rose-400 tabular-nums">
-                <ArrowDownRight className="size-3" />
-                10.3% 较昨日
+      <div className="rank-wrap">
+        <div className="lb-usage">
+          <div className="lb-uhd">
+            <div className="lb-uhd-tx">
+              <h3>模型使用量</h3>
+              <p>每日经 TeamoRouter 路由的 token 总量</p>
+            </div>
+            <div className="lb-uhd-n">
+              <b>354.3B</b>
+              <i>tokens</i>
+              <span className="lb-tr up">
+                ↗ 11.0% <em>较昨日</em>
               </span>
             </div>
-            <div className="mt-6 flex h-32 items-end gap-2">
-              {(data?.usage ?? USAGE_SERIES).map((u) => (
-                <div key={u.label} className="flex flex-1 flex-col items-center gap-1.5">
-                  <div className="flex w-full flex-1 items-end">
-                    <div
-                      className="w-full rounded-t-sm bg-gradient-to-t from-[#fd924f]/20 to-[#fd924f] transition-all"
-                      style={{ height: `${(u.value / maxUsage) * 100}%` }}
-                    />
-                  </div>
-                  <span className="text-[10px] text-muted-foreground">{u.label}</span>
-                </div>
-              ))}
-            </div>
-          </Card>
+          </div>
 
-          <Card className="p-5">
-            <h3 className="text-sm font-medium">Agent 排行榜</h3>
-            <p className="mt-1 text-xs text-muted-foreground">按客户端周调用量排名 · 趋势为周环比</p>
-            <div className="mt-4">
-              <RankList rows={data?.agents ?? []} loading={isPending} />
+          <div className="lb-chart">
+            <div aria-hidden="true" className="lb-y">
+              <span>450B</span>
+              <span>300B</span>
+              <span>150B</span>
+              <span>0B</span>
             </div>
-          </Card>
+            <div
+              aria-label="近 30 日每日路由 token 总量堆叠柱状图"
+              className="lb-plot"
+              id="lbPlot"
+              role="img"
+            >
+              <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" aria-hidden="true">
+                {BARS.map((parts, i) => {
+                  let acc = 0
+                  return (
+                    <g key={i}>
+                      {parts.map((v, k) => {
+                        const h = (v / MAX) * H
+                        const yPos = H - acc - h
+                        acc += h
+                        return (
+                          <rect
+                            key={k}
+                            x={i * (bw + gap)}
+                            y={yPos}
+                            width={bw}
+                            height={Math.max(h - 1, 0)}
+                            fill={STACK[k]}
+                            rx="1"
+                            opacity={k === 0 ? 0.95 : 0.8}
+                          />
+                        )
+                      })}
+                    </g>
+                  )
+                })}
+              </svg>
+            </div>
+            <div aria-hidden="true" className="lb-x" id="lbX">
+              <span style={{ left: '2%' }}>30天前</span>
+              <span style={{ left: '36%' }}>20天前</span>
+              <span style={{ left: '68%' }}>10天前</span>
+              <span style={{ left: '96%' }}>今天</span>
+            </div>
+          </div>
+        </div>
 
-          <Card className="p-5">
-            <h3 className="text-sm font-medium">模型排行榜</h3>
-            <p className="mt-1 text-xs text-muted-foreground">按模型周调用量排名 · 趋势为周环比</p>
-            <div className="mt-4">
-              <RankList rows={data?.models ?? []} loading={isPending} />
-            </div>
-          </Card>
+        <div className="lb-boards">
+          <Board title="Agent 排行榜" sub="按客户端周调用量排名 · 趋势为周环比" rows={AGENTS} />
+          <Board title="模型排行榜" sub="按模型周调用量排名 · 趋势为周环比" rows={MODELS} />
         </div>
       </div>
     </section>
+  )
+}
+
+type BoardRow = {
+  name: string
+  sub: string
+  tokens: string
+  delta: string
+  up: boolean
+  Icon: ((props: React.SVGProps<SVGSVGElement>) => React.ReactElement) | null
+}
+
+function Board({ title, sub, rows }: { title: string; sub: string; rows: BoardRow[] }) {
+  return (
+    <div className="lb-board">
+      <h3>{title}</h3>
+      <p>{sub}</p>
+      <ul className="lb-list">
+        {rows.map((r, i) => {
+          const Icon = r.Icon
+          return (
+            <li className="lb-row" key={r.name}>
+              <span className="lb-rk">{i + 1}.</span>
+              <span className="lb-ic">{Icon ? <Icon /> : null}</span>
+              <span className="lb-tx">
+                <b>{r.name}</b>
+                <small>{r.sub}</small>
+              </span>
+              <span className="lb-val">
+                <b>
+                  <i className="lb-dot" />
+                  {r.tokens}
+                </b>
+                <i style={{ display: 'none' }}>tokens</i>
+                <span className={r.up ? 'lb-tr up' : 'lb-tr down'}>{r.delta}</span>
+              </span>
+            </li>
+          )
+        })}
+      </ul>
+    </div>
   )
 }

@@ -1,310 +1,236 @@
-import { useMemo, useState } from 'react'
-import { Link } from '@tanstack/react-router'
-import { Check, Copy, ExternalLink, Terminal } from 'lucide-react'
-import { TabsIndicator, TabsList, TabsRoot, TabsTrigger } from '@/components/ui/tabs'
-import { Button } from '@/components/ui/button'
-import { SimpleSelect } from '@/components/ui/select'
-import { MODELS } from '@/data/models'
-import { cn } from '@/lib/utils'
-
-type Lang = 'python' | 'typescript' | 'curl' | 'go' | 'java' | 'rust' | 'php' | 'ruby'
-type Client = 'api' | 'codex' | 'claude' | 'cli' | 'other'
-
-const LANGS: { value: Lang; label: string; file: string }[] = [
-  { value: 'python', label: 'Python', file: 'main.py' },
-  { value: 'typescript', label: 'TypeScript', file: 'main.ts' },
-  { value: 'curl', label: 'curl', file: 'request.sh' },
-  { value: 'go', label: 'Go', file: 'main.go' },
-  { value: 'java', label: 'Java', file: 'Main.java' },
-  { value: 'rust', label: 'Rust', file: 'main.rs' },
-  { value: 'php', label: 'PHP', file: 'index.php' },
-  { value: 'ruby', label: 'Ruby', file: 'main.rb' },
-]
-
-const CLIENTS: { value: Client; label: string }[] = [
-  { value: 'api', label: 'API' },
-  { value: 'codex', label: 'Codex 客户端' },
-  { value: 'claude', label: 'Claude 客户端' },
-  { value: 'cli', label: '命令行' },
-  { value: 'other', label: '其他' },
-]
-
-const TEXT_MODELS = MODELS.filter((m) => !m.upcoming && m.modality === 'text' && m.id)
-
-function buildCode(lang: Lang, model: string): string {
-  switch (lang) {
-    case 'python':
-      return `from openai import OpenAI
-
-client = OpenAI(
-    base_url="https://api.teamorouter.com/v1",  # 只改这一行
-    api_key="<TEAMOROUTER_API_KEY>",
-)
-response = client.chat.completions.create(
-    model="${model}",
-    messages=[{"role": "user", "content": "Hello"}],
-)
-print(response.choices[0].message.content)`
-    case 'typescript':
-      return `import OpenAI from 'openai'
-
-const client = new OpenAI({
-  baseURL: 'https://api.teamorouter.com/v1', // 只改这一行
-  apiKey: process.env.TEAMOROUTER_API_KEY,
-})
-
-const response = await client.chat.completions.create({
-  model: '${model}',
-  messages: [{ role: 'user', content: 'Hello' }],
-})
-console.log(response.choices[0].message.content)`
-    case 'curl':
-      return `curl https://api.teamorouter.com/v1/chat/completions \\
-  -H "Content-Type: application/json" \\
-  -H "Authorization: Bearer $TEAMOROUTER_API_KEY" \\
-  -d '{
-    "model": "${model}",
-    "messages": [{"role": "user", "content": "Hello"}]
-  }'`
-    case 'go':
-      return `package main
-
-import (
-	"context"
-	"fmt"
-	openai "github.com/sashabaranov/go-openai"
-)
-
-func main() {
-	cfg := openai.DefaultConfig("<TEAMOROUTER_API_KEY>")
-	cfg.BaseURL = "https://api.teamorouter.com/v1" // 只改这一行
-	client := openai.NewClientWithConfig(cfg)
-
-	resp, err := client.CreateChatCompletion(context.Background(),
-		openai.ChatCompletionRequest{
-			Model:    "${model}",
-			Messages: []openai.ChatCompletionMessage{{Role: "user", Content: "Hello"}},
-		})
-	if err != nil {
-		panic(err)
-	}
-	fmt.Println(resp.Choices[0].Message.Content)
-}`
-    case 'java':
-      return `import com.openai.client.OpenAIClient;
-import com.openai.client.okhttp.OpenAIOkHttpClient;
-import com.openai.models.chat.completions.*;
-
-public class Main {
-  public static void main(String[] args) {
-    OpenAIClient client = OpenAIOkHttpClient.builder()
-        .baseUrl("https://api.teamorouter.com/v1") // 只改这一行
-        .apiKey(System.getenv("TEAMOROUTER_API_KEY"))
-        .build();
-
-    ChatCompletion completion = client.chat().completions().create(
-        ChatCompletionCreateParams.builder()
-            .model("${model}")
-            .addUserMessage("Hello")
-            .build());
-    System.out.println(completion.choices().get(0).message().content());
-  }
-}`
-    case 'rust':
-      return `use async_openai::{
-    config::OpenAIConfig,
-    types::{ChatCompletionRequestUserMessageArgs, CreateChatCompletionRequestArgs},
-    Client,
-};
-
-#[tokio::main]
-async fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let cfg = OpenAIConfig::new()
-        .with_api_base("https://api.teamorouter.com/v1") // 只改这一行
-        .with_api_key(std::env::var("TEAMOROUTER_API_KEY")?);
-    let client = Client::with_config(cfg);
-
-    let req = CreateChatCompletionRequestArgs::default()
-        .model("${model}")
-        .messages([ChatCompletionRequestUserMessageArgs::default()
-            .content("Hello")
-            .build()?])
-        .build()?;
-    let resp = client.chat().create(req).await?;
-    println!("{}", resp.choices[0].message.content.as_ref().unwrap());
-    Ok(())
-}`
-    case 'php':
-      return `<?php
-$client = OpenAI::factory()
-    ->withBaseUri('https://api.teamorouter.com/v1') // 只改这一行
-    ->withApiKey(getenv('TEAMOROUTER_API_KEY'))
-    ->make();
-
-$response = $client->chat()->create([
-    'model' => '${model}',
-    'messages' => [['role' => 'user', 'content' => 'Hello']],
-]);
-echo $response->choices[0]->message->content;`
-    case 'ruby':
-      return `require 'openai'
-
-client = OpenAI::Client.new(
-  uri_base: 'https://api.teamorouter.com/v1', # 只改这一行
-  access_token: ENV.fetch('TEAMOROUTER_API_KEY')
-)
-
-response = client.chat(
-  parameters: {
-    model: '${model}',
-    messages: [{ role: 'user', content: 'Hello' }]
-  }
-)
-puts response.dig('choices', 0, 'message', 'content')`
-  }
-}
-
-const CLIENT_NOTES: Record<Client, { title: string; body: string; cta?: { label: string; to: string } }> = {
-  api: {
-    title: '接入生产环境或 Agent Harness',
-    body: '100% 协议兼容，只改一行 Base URL，即可接入生产环境。',
-    cta: { label: '查看 API 文档', to: '/docs' },
-  },
-  codex: {
-    title: '免 Key，一键接入 Codex',
-    body: '下载 Teamo 客户端，自动完成配置（新手推荐）。',
-    cta: { label: '下载客户端', to: '/download' },
-  },
-  claude: {
-    title: 'Claude 客户端接入',
-    body: '使用 Anthropic 原生协议，Base URL 指向 api.teamorouter.com。',
-    cta: { label: '查看接入文档', to: '/docs' },
-  },
-  cli: {
-    title: '命令行接入',
-    body: '通过环境变量注入 Base URL 与 API Key，Claude Code / Codex CLI 通用。',
-    cta: { label: '查看 CLI 文档', to: '/docs' },
-  },
-  other: {
-    title: '其他兼容客户端',
-    body: '同样适用于 Codex、Claude Desktop、OpenClaw、CC-Switch，以及任何兼容 OpenAI 协议的客户端。',
-    cta: { label: '查看全部接入方式', to: '/docs' },
-  },
-}
+import { useState } from 'react'
+import { CodeLines, codeFor, LANG_FILE, type Lang } from './quickstart-code'
+import {
+  QsxDocsIcon,
+  QsxArrowA,
+  QsxDownloadIcon,
+  QsxArrowB,
+  ModelSelCaret,
+  ModelOptCheck,
+  CodeCopyIcon,
+  CodeCopiedIcon,
+  QsxLinkOpenClaw,
+  QsxLinkArrow,
+  QsxLinkWorkBuddy
+} from '@/components/icons'
 
 export function Quickstart() {
+  const [qs, setQs] = useState('api')
   const [lang, setLang] = useState<Lang>('python')
-  const [client, setClient] = useState<Client>('api')
   const [model, setModel] = useState('gpt-6.2-astra')
+  const [modelLabel, setModelLabel] = useState('GPT-5.6 Sol')
+  const [modelOpen, setModelOpen] = useState(false)
   const [copied, setCopied] = useState(false)
 
-  const code = useMemo(() => buildCode(lang, model), [lang, model])
-  const file = LANGS.find((l) => l.value === lang)?.file ?? 'main.py'
-  const note = CLIENT_NOTES[client]
+  const lines = codeFor(lang, model)
 
   async function copy() {
     try {
-      await navigator.clipboard.writeText(code)
+      await navigator.clipboard.writeText(
+        lines.map((t) => t.map((x) => x.v).join('')).join('\n'),
+      )
       setCopied(true)
-      setTimeout(() => setCopied(false), 1800)
+      setTimeout(() => setCopied(false), 1600)
     } catch {
       setCopied(false)
     }
   }
 
   return (
-    <section id="quickstart" className="border-b border-border/60 py-20">
-      <div className="mx-auto max-w-7xl px-4 sm:px-6">
-        <div className="max-w-3xl">
-          <h2 className="text-2xl font-semibold tracking-tight sm:text-4xl">快速开始</h2>
-          <p className="mt-3 text-sm leading-7 text-muted-foreground sm:text-base">
-            100% 协议兼容，只改一行 Base URL，即可接入生产环境；只需下载 Teamo 客户端，即可一键接入
-            Codex / CC。
+      <section aria-label="快速开始" className="agents" id="quickstart">
+        <div className="sec-head">
+          <h2 className="sec-title">
+            <span>快速开始</span>
+          </h2>
+          <p className="sec-sub">
+            <span>100% 协议兼容，只改一行 Base URL，即可接入生产环境；</span>
+            <br />
+            <span>只需下载 Teamo 客户端，即可一键接入 Codex/CC。</span>
           </p>
         </div>
-
-        <div className="mt-10 grid gap-6 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.4fr)]">
-          <div className="space-y-4">
-            <TabsRoot value={client} onValueChange={(v) => setClient(v as Client)}>
-              <TabsList className="max-w-full">
-                {CLIENTS.map((c) => (
-                  <TabsTrigger key={c.value} value={c.value}>
-                    {c.label}
-                  </TabsTrigger>
-                ))}
-                <TabsIndicator />
-              </TabsList>
-            </TabsRoot>
-
-            <div className="rounded-lg border border-border bg-card p-5">
-              <h3 className="text-base font-medium">{note.title}</h3>
-              <p className="mt-2 text-sm leading-7 text-muted-foreground">{note.body}</p>
-              {note.cta ? (
-                <Button variant="outline" size="sm" className="mt-4" render={<Link to={note.cta.to} />}>
-                  {note.cta.label}
-                  <ExternalLink className="size-3.5" />
-                </Button>
-              ) : null}
+        <div className="qsx">
+          <aside className="qsx-side">
+            <p className="qsx-also">同样适用于 Codex、Claude Desktop、OpenClaw、CC-Switch，以及任何兼容 OpenAI 协议的客户端。</p>
+            <a className="qsx-card" href="/docs/api-integration">
+              <span aria-hidden="true" className="qsx-ico">
+                <QsxDocsIcon />
+              </span>
+              <span className="qsx-tx">
+                <b>查看 API 文档</b>
+                <small>接入生产环境或 Agent Harness</small>
+              </span>
+              <span aria-hidden="true" className="qsx-act">
+                <QsxArrowA />
+              </span>
+            </a>
+            <a className="qsx-card" href="/download">
+              <span aria-hidden="true" className="qsx-ico">
+                <QsxDownloadIcon />
+              </span>
+              <span className="qsx-tx">
+                <b className="qsx-dl-title">
+                  <span>免 Key，一键接入</span>
+                  <span className="qsx-agent-word" id="qsxAgentWord">Codex</span>
+                </b>
+                <small>下载 Teamo 客户端，自动完成配置（新手推荐）</small>
+              </span>
+              <span aria-hidden="true" className="qsx-act">
+                <QsxArrowB />
+              </span>
+            </a>
+          </aside>
+          <div className="qsx-main">
+            <div aria-label="接入方式" className="qsx-tabs" role="tablist">
+              <button aria-selected={qs === "api"} className={qs === "api" ? "qsx-tab is-active" : "qsx-tab"} data-qs="api" role="tab" type="button" onClick={() => setQs("api")}>
+                <span>API</span>
+              </button>
+              <button aria-selected={qs === "codex"} className={qs === "codex" ? "qsx-tab is-active" : "qsx-tab"} data-qs="codex" role="tab" type="button" onClick={() => setQs("codex")}>
+                <span>Codex 客户端</span>
+              </button>
+              <button aria-selected={qs === "claude"} className={qs === "claude" ? "qsx-tab is-active" : "qsx-tab"} data-qs="claude" role="tab" type="button" onClick={() => setQs("claude")}>
+                <span>Claude 客户端</span>
+              </button>
+              <button aria-selected={qs === "cli"} className={qs === "cli" ? "qsx-tab is-active" : "qsx-tab"} data-qs="cli" role="tab" type="button" onClick={() => setQs("cli")}>
+                <span>命令行</span>
+              </button>
+              <button aria-selected={qs === "other"} className={qs === "other" ? "qsx-tab is-active" : "qsx-tab"} data-qs="other" role="tab" type="button" onClick={() => setQs("other")}>
+                <span>其他</span>
+              </button>
             </div>
-
-            <div className="rounded-lg border border-border bg-card p-5">
-              <div className="text-sm font-medium">模型</div>
-              <p className="mt-1 text-xs text-muted-foreground">
-                共 {TEXT_MODELS.length} 款文本模型可用
-              </p>
-              <SimpleSelect
-                value={model}
-                onValueChange={setModel}
-                options={TEXT_MODELS.slice(0, 80).map((m) => ({ value: m.id, label: m.name }))}
-                ariaLabel="选择模型"
-                className="mt-3 w-full"
-              />
+            <div className="qsx-bar">
+              <div className="qsx-langs" id="qsxLangs">
+                <button className={lang === "python" ? "qsx-lang is-active" : "qsx-lang"} data-lang="python" type="button" onClick={() => setLang("python")}>Python</button>
+                <button className={lang === "typescript" ? "qsx-lang is-active" : "qsx-lang"} data-lang="typescript" type="button" onClick={() => setLang("typescript")}>TypeScript</button>
+                <button className={lang === "curl" ? "qsx-lang is-active" : "qsx-lang"} data-lang="curl" type="button" onClick={() => setLang("curl")}>curl</button>
+                <button className={lang === "go" ? "qsx-lang is-active" : "qsx-lang"} data-lang="go" type="button" onClick={() => setLang("go")}>Go</button>
+                <button className={lang === "java" ? "qsx-lang is-active" : "qsx-lang"} data-lang="java" type="button" onClick={() => setLang("java")}>Java</button>
+                <button className={lang === "rust" ? "qsx-lang is-active" : "qsx-lang"} data-lang="rust" type="button" onClick={() => setLang("rust")}>Rust</button>
+                <button className={lang === "php" ? "qsx-lang is-active" : "qsx-lang"} data-lang="php" type="button" onClick={() => setLang("php")}>PHP</button>
+                <button className={lang === "ruby" ? "qsx-lang is-active" : "qsx-lang"} data-lang="ruby" type="button" onClick={() => setLang("ruby")}>Ruby</button>
+              </div>
+              <a className="qsx-docs-link" href="/docs/api-integration" id="qsxDocsLink">
+                <span>查看 API 文档</span>
+                <span aria-hidden="true" className="dl-arrow">↗</span>
+              </a>
             </div>
-          </div>
-
-          <div className="overflow-hidden rounded-lg border border-border bg-card">
-            <div className="flex items-center gap-2 border-b border-border bg-secondary/40 px-3 py-2">
-              <Terminal className="size-3.5 text-muted-foreground" />
-              <TabsRoot value={lang} onValueChange={(v) => setLang(v as Lang)} className="min-w-0 flex-1">
-                <TabsList className="max-w-full bg-transparent p-0">
-                  {LANGS.map((l) => (
-                    <TabsTrigger key={l.value} value={l.value} className="text-xs">
-                      {l.label}
-                    </TabsTrigger>
-                  ))}
-                  <TabsIndicator />
-                </TabsList>
-              </TabsRoot>
-              <span className="hidden font-mono text-[11px] text-muted-foreground sm:inline">{file}</span>
-              <Button variant="ghost" size="icon" className="size-7" aria-label="复制代码" onClick={copy}>
-                {copied ? <Check className="size-3.5 text-emerald-400" /> : <Copy className="size-3.5" />}
-              </Button>
+            <div aria-label="命令行工具" className="qsx-subs" hidden id="qsxSubs" role="tablist">
+              <button aria-selected="true" className="qsx-sub is-active" data-sub="claude-code" role="tab" type="button">Claude Code</button>
+              <button aria-selected="false" className="qsx-sub" data-sub="codex-cli" role="tab" type="button">Codex CLI</button>
             </div>
-            <pre className="overflow-x-auto p-4 font-mono text-xs leading-6">
-              <code>
-                {code.split('\n').map((line, i) => (
-                  <span key={i} className="flex">
-                    <span className="w-8 shrink-0 pr-3 text-right text-muted-foreground/50 select-none">
-                      {i + 1}
-                    </span>
-                    <span
-                      className={cn(
-                        line.includes('只改这一行') && 'text-[#fd924f]',
-                        line.trimStart().startsWith('#') && 'text-muted-foreground',
-                      )}
-                    >
-                      {line || ' '}
-                    </span>
+            <div className="qsx-code" id="qsxCodeWrap">
+              <header className="qsx-code-hd">
+                <span aria-hidden="true" className="qsx-dots">
+                  <i />
+                  <i />
+                  <i />
+                </span>
+                <span className="qsx-file" id="qsxFile">{LANG_FILE[lang]}</span>
+                <span className="qsx-plats" hidden id="qsxPlats">
+                  <button aria-pressed="true" className="qsx-plat is-active" data-plat="unix" type="button">macOS / Linux</button>
+                  <button aria-pressed="false" className="qsx-plat" data-plat="win" type="button">Windows</button>
+                </span>
+                <div className="qsx-model" id="qsxModelWrap">
+                  <button aria-expanded={modelOpen} aria-haspopup="listbox" className="qsx-msel" id="qsxModelBtn" type="button" onClick={() => setModelOpen((v) => !v)}>
+                    <i className="m-dot" style={{ '--c': "#0b0a08" } as React.CSSProperties} />
+                    <span className="m-cur">{modelLabel}</span>
+                    <ModelSelCaret />
+                  </button>
+                  <div aria-label="选择模型" className="qsx-mpop" hidden={!modelOpen} id="qsxModelPop" role="listbox">
+                    <button aria-selected={model === "gpt-5.6-sol"} className={model === "gpt-5.6-sol" ? "qsx-mopt is-active" : "qsx-mopt"} data-label="GPT-5.6 Sol" data-v="gpt-5.6-sol" role="option" type="button" onClick={() => { setModel("gpt-5.6-sol"); setModelLabel("GPT-5.6 Sol"); setModelOpen(false) }}>
+                      <i className="m-dot" style={{ '--c': "#0b0a08" } as React.CSSProperties} />
+                      <span className="m-n">GPT-5.6 Sol</span>
+                      <small className="m-p">OpenAI</small>
+                      <ModelOptCheck />
+                    </button>
+                    <button aria-selected={model === "claude-opus-5"} className={model === "claude-opus-5" ? "qsx-mopt is-active" : "qsx-mopt"} data-label="Claude Opus 5" data-v="claude-opus-5" role="option" type="button" onClick={() => { setModel("claude-opus-5"); setModelLabel("Claude Opus 5"); setModelOpen(false) }}>
+                      <i className="m-dot" style={{ '--c': "#d97757" } as React.CSSProperties} />
+                      <span className="m-n">Claude Opus 5</span>
+                      <small className="m-p">Anthropic</small>
+                      <ModelOptCheck />
+                    </button>
+                    <button aria-selected={model === "claude-sonnet-5"} className={model === "claude-sonnet-5" ? "qsx-mopt is-active" : "qsx-mopt"} data-label="Claude Sonnet 5" data-v="claude-sonnet-5" role="option" type="button" onClick={() => { setModel("claude-sonnet-5"); setModelLabel("Claude Sonnet 5"); setModelOpen(false) }}>
+                      <i className="m-dot" style={{ '--c': "#d97757" } as React.CSSProperties} />
+                      <span className="m-n">Claude Sonnet 5</span>
+                      <small className="m-p">Anthropic</small>
+                      <ModelOptCheck />
+                    </button>
+                    <button aria-selected={model === "gemini-3.1-pro"} className={model === "gemini-3.1-pro" ? "qsx-mopt is-active" : "qsx-mopt"} data-label="Gemini 3.1 Pro" data-v="gemini-3.1-pro" role="option" type="button" onClick={() => { setModel("gemini-3.1-pro"); setModelLabel("Gemini 3.1 Pro"); setModelOpen(false) }}>
+                      <i className="m-dot" style={{ '--c': "#4285f4" } as React.CSSProperties} />
+                      <span className="m-n">Gemini 3.1 Pro</span>
+                      <small className="m-p">Google</small>
+                      <ModelOptCheck />
+                    </button>
+                  </div>
+                </div>
+                <button className={copied ? "qsx-copy is-done" : "qsx-copy"} id="qsxCopy" type="button" onClick={copy}>
+                  <span aria-hidden="true" className="c-i">
+                    <CodeCopyIcon />
                   </span>
-                ))}
-              </code>
-            </pre>
-            <div className="border-t border-border bg-secondary/20 px-4 py-3 text-xs text-muted-foreground">
-              把 Base URL 指向 TeamoRouter、填入你的 API Key，其余代码保持不变。
+                  <span aria-hidden="true" className="c-k">
+                    <CodeCopiedIcon />
+                  </span>
+                  <span className="c-t">复制</span>
+                  <span className="c-d">已复制</span>
+                </button>
+              </header>
+              <div className="qsx-body">
+                <CodeLines lines={lines} />
+              </div>
             </div>
+            <div className="qsx-app" hidden id="qsxApp">
+              <div className="qsx-app-tx">
+                <h3 className="qsx-app-t" id="qsxAppT" />
+                <p className="qsx-app-d" id="qsxAppD" />
+                <a className="qsx-app-btn" href="/download">
+                  <span>下载客户端</span>
+                </a>
+                <p className="qsx-app-pc">客户端仅支持桌面系统，请在 PC 端打开本页下载。</p>
+              </div>
+              <div className="qsx-app-shot">
+                <img alt="Teamo 客户端" decoding="async" height={1360} id="qsxAppImg" loading="lazy" src="/home-baseten/public/qs-app-shot.compact.webp" width={1432} />
+              </div>
+            </div>
+            <div className="qsx-links" hidden id="qsxLinks">
+              <a className="qsx-link" href="/docs/install-openclaw">
+                <span aria-hidden="true" className="qsx-link-ico">
+                  <QsxLinkOpenClaw />
+                </span>
+                <span className="qsx-link-tx">
+                  <b>OpenClaw</b>
+                  <small>逐步接入教程</small>
+                </span>
+                <span aria-hidden="true" className="qsx-link-act">
+                  <QsxLinkArrow />
+                </span>
+              </a>
+              <a className="qsx-link" href="/docs/install-cc-switch">
+                <span aria-hidden="true" className="qsx-link-ico">
+                  <img alt="" decoding="async" loading="lazy" src="/home-baseten/public/cc-switch.webp" />
+                </span>
+                <span className="qsx-link-tx">
+                  <b>CC-Switch</b>
+                  <small>逐步接入教程</small>
+                </span>
+                <span aria-hidden="true" className="qsx-link-act">
+                  <QsxLinkArrow />
+                </span>
+              </a>
+              <a className="qsx-link" href="/docs/install-workbuddy">
+                <span aria-hidden="true" className="qsx-link-ico">
+                  <QsxLinkWorkBuddy />
+                </span>
+                <span className="qsx-link-tx">
+                  <b>WorkBuddy</b>
+                  <small>逐步接入教程</small>
+                </span>
+                <span aria-hidden="true" className="qsx-link-act">
+                  <QsxLinkArrow />
+                </span>
+              </a>
+            </div>
+            <p className="qsx-foot" id="qsxFoot">把 Base URL 指向 TeamoRouter、填入你的 API Key，其余代码保持不变。</p>
           </div>
         </div>
-      </div>
-    </section>
+      </section>
   )
 }

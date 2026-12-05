@@ -1,4 +1,4 @@
-import { Outlet } from '@tanstack/react-router'
+import { Outlet, useRouterState } from '@tanstack/react-router'
 import { LineGradDefs } from '@/components/icons'
 import { IconSprite } from '@/components/icons/sprite'
 import { ShapeDefs } from '@/components/icons/shape-defs'
@@ -6,6 +6,7 @@ import { useReveal } from '@/hooks/use-reveal'
 import { useNavFloating } from '@/hooks/use-nav-floating'
 import { useSiteMenus } from '@/hooks/use-site-menus'
 import { LaunchBanner } from './launch-banner'
+import { SiteHeader } from './site-header'
 
 /**
  * Mirrors the original document shell:
@@ -20,6 +21,9 @@ import { LaunchBanner } from './launch-banner'
  * off, so they have to stay exactly as the original emits them.
  */
 export function RootLayout() {
+  const pathname = useRouterState({ select: (s) => s.location.pathname })
+  const isHome = pathname === '/'
+
   useReveal()
   useNavFloating()
   useSiteMenus()
@@ -47,7 +51,8 @@ export function RootLayout() {
         <LineGradDefs />
         <ShapeDefs />
         <IconSprite />
-        <div className="page-curtain">
+        {isHome ? null : <SiteHeader />}
+        <div className={isHome ? 'page-curtain' : 'page-curtain interior'}>
           <Outlet />
         </div>
         <BrandFinale />

@@ -105,3 +105,9 @@
 .site-foot .fc-links:has(.foot-cols--solutions) {
   grid-template-columns: repeat(5, minmax(0, 1fr));
 }
+
+/* Interior routes render the shared nav above their content instead of the
+   hero's own fixed nav, so reserve the space it occupies. */
+.page-curtain.interior {
+  padding-top: calc(44px + 76px);
+}

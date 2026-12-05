@@ -10,8 +10,10 @@ export function useNavFloating() {
     const nav = document.querySelector<HTMLElement>('.nav-pill')
     if (!nav) return
 
+    // Interior pages have no hero, so the nav is always in its solid state.
+    const interior = !document.querySelector('.page-curtain > .stage')
     const sync = () => {
-      nav.classList.toggle('floating', window.scrollY > 24)
+      nav.classList.toggle('floating', interior || window.scrollY > 24)
     }
     sync()
     window.addEventListener('scroll', sync, { passive: true })
